@@ -1,0 +1,19 @@
+{
+  "name": "@starter/ui",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components": "./src/components.tsx"
+  },
+  "dependencies": {
+    "antd": "^6.7.3",
+    "react": "^19.2.3"
+  },
+  "peerDependencies": {
+    "react": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7"
+  }
+}

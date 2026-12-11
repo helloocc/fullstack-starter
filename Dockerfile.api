@@ -1,0 +1,10 @@
+FROM node:24-alpine
+WORKDIR /app
+RUN apk add --no-cache openssl && npm install -g pnpm@11.10.0
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
+COPY apps/api ./apps/api
+COPY packages ./packages
+RUN pnpm --filter @starter/api... install --frozen-lockfile
+RUN pnpm --filter @starter/db generate
+EXPOSE 3001
+CMD ["pnpm", "--filter", "@starter/api", "start"]

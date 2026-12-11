@@ -1,0 +1,10 @@
+FROM node:24-alpine
+WORKDIR /app
+RUN npm install -g pnpm@11.10.0
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
+COPY apps/admin ./apps/admin
+COPY packages ./packages
+RUN pnpm --filter @starter/admin... install --frozen-lockfile
+RUN pnpm --filter @starter/admin build
+EXPOSE 3000
+CMD ["pnpm", "--filter", "@starter/admin", "start"]

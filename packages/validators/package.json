@@ -1,0 +1,12 @@
+{
+  "name": "@starter/validators",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@starter/shared": "workspace:*",
+    "zod": "^4.2.1"
+  }
+}

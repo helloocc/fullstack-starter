@@ -1,0 +1,30 @@
+{
+  "name": "@starter/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test src/*.test.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.9",
+    "@starter/auth": "workspace:*",
+    "@starter/db": "workspace:*",
+    "@starter/rbac": "workspace:*",
+    "@starter/logger": "workspace:*",
+    "@starter/audit": "workspace:*",
+    "@starter/shared": "workspace:*",
+    "@starter/validators": "workspace:*",
+    "hono": "^4.10.7",
+    "tsx": "^4.20.6",
+    "zod": "^4.2.1",
+    "better-auth": "1.7.30"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}

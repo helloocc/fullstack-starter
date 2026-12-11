@@ -1,0 +1,33 @@
+{
+  "name": "@starter/admin",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack -p 3000",
+    "build": "next build --webpack",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@starter/api-client": "workspace:*",
+    "@starter/ui": "workspace:*",
+    "@starter/shared": "workspace:*",
+    "@starter/validators": "workspace:*",
+    "better-auth": "1.7.30",
+    "next": "16.5.1",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-hook-form": "^7.68.0",
+    "@hookform/resolvers": "^5.2.2",
+    "zod": "^4.2.1",
+    "tailwindcss": "^4.1.18",
+    "@tailwindcss/postcss": "^4.1.18",
+    "@starter/logger": "workspace:*",
+    "antd": "^6.7.3",
+    "@ant-design/icons": "^6.3.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  }
+}

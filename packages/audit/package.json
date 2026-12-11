@@ -1,0 +1,12 @@
+{
+  "name": "@starter/audit",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@starter/db": "workspace:*",
+    "@starter/logger": "workspace:*"
+  }
+}
