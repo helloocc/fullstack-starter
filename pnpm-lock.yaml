@@ -96,6 +96,9 @@ importers:
       '@starter/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@starter/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@starter/db':
         specifier: workspace:*
         version: link:../../packages/db

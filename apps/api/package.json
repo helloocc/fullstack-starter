@@ -12,6 +12,7 @@
   "dependencies": {
     "@hono/node-server": "^1.19.9",
     "@starter/auth": "workspace:*",
+    "@starter/config": "workspace:*",
     "@starter/db": "workspace:*",
     "@starter/rbac": "workspace:*",
     "@starter/logger": "workspace:*",

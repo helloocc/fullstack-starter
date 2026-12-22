@@ -8,7 +8,7 @@
 
 ```sh
 cp .env.example .env
-# 将 .env 中的 BETTER_AUTH_SECRET 改为至少 32 位的随机值
+# 将 .env 中用于签名的 BETTER_AUTH_SECRET 改为至少 32 个字符的随机密钥
 pnpm install
 docker compose up -d postgres
 pnpm db:generate
@@ -17,7 +17,7 @@ ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='your-unique-password-at-least-6-ch
 pnpm dev
 ```
 
-打开 `http://localhost:3000`，使用 Seed 时设置的 `ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 登录。没有默认管理员密码。首次创建后不要在日常 Shell 或部署配置中保留 `ADMIN_PASSWORD`；重复执行 Seed 只补齐角色和权限，不会重置现有管理员密码。
+打开 `http://localhost:3000`，使用 Seed 时设置的 `ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 登录。登录密码至少 6 个字符；`BETTER_AUTH_SECRET` 是服务端签名密钥，至少 32 个字符，两者不是同一个配置。没有默认管理员密码。首次创建后不要在日常 Shell 或部署配置中保留 `ADMIN_PASSWORD`；重复执行 Seed 只补齐角色和权限，不会重置现有管理员密码。
 
 本地数据库默认映射到宿主机 `localhost:5432`。如果端口被占用，可修改 `.env` 中的 `POSTGRES_PORT`，并同步修改 `DATABASE_URL` 和 `DIRECT_URL`。如果 `pnpm db:migrate` 报 `P1010`，请核对连接地址、账号和密码。
 
@@ -40,6 +40,8 @@ pnpm dev
 | `pnpm db:generate` | 生成 Prisma Client |
 | `pnpm db:migrate` | 开发环境创建并应用 Prisma 迁移 |
 | `pnpm db:seed` | 初始化角色、权限及可选管理员 |
+
+API 启动时会校验数据库连接地址、服务端签名密钥 `BETTER_AUTH_SECRET`（至少 32 个字符）、`BETTER_AUTH_URL`、`TRUSTED_ORIGINS` 以及端口、Session 和限流等数值配置。开发环境的认证地址和可信来源默认是 `http://localhost:3000`；生产环境必须显式设置，且可信来源须包含认证地址的来源。生产环境不可使用 `.env.example` 中的示例密钥。`RESEND_API_KEY` 和 `EMAIL_FROM` 必须同时配置；生产环境均未配置时，API 会提示密码重置邮件不可用。
 
 当前模板使用一份基线迁移 `20261210000000_baseline` 初始化空数据库，内容与当前 Prisma Schema 一致。修改 Schema 后使用 `pnpm db:migrate` 创建新的增量迁移，并检查、提交生成的 SQL；基线迁移一旦被其他环境应用，就不要再修改。生产环境只运行 `prisma migrate deploy`，不要在启动时自动重置数据库。
 
