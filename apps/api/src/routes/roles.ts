@@ -38,6 +38,10 @@ roleRoutes.put('/roles/:id/permissions', requireAuth, requirePermission(PERMISSI
   const role = await db.role.findUnique({ where: { id: roleId } });
   if (!role) return c.json(fail('Role not found', 'NOT_FOUND'), 404);
   if (role.key === 'super_admin') return c.json(fail('Super Admin permissions are implicit', 'FORBIDDEN'), 403);
+  const permissions = await db.permission.findMany({ where: { id: { in: parsed.data.permissionIds } } });
+  if (permissions.length !== new Set(parsed.data.permissionIds).size) return c.json(fail('Unknown permission', 'VALIDATION_ERROR'), 400);
+  const access = c.get('access');
+  if (!access.isSuperAdmin && permissions.some((permission) => !access.permissions.includes(permission.key))) return c.json(fail('Cannot grant permissions you do not have', 'FORBIDDEN'), 403);
   await setRolePermissions(roleId, parsed.data.permissionIds, c.get('userId'));
   return c.json(ok(null));
 });

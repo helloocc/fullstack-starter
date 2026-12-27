@@ -19,6 +19,7 @@ export const meRecord = z.object({ id: z.string(), name: z.string(), username: z
 export const pageOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), total: z.number().int(), page: z.number().int(), size: z.number().int() });
 
 export type ApiRoutes = {
+  '/health': { status: string };
   '/me': z.infer<typeof meRecord>;
   '/roles': z.infer<typeof roleRecord>[];
   '/permissions': z.infer<typeof permissionRecord>[];

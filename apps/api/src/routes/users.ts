@@ -37,10 +37,12 @@ userRoutes.put('/users/:id/roles', requireAuth, requirePermission(PERMISSIONS.us
   const parsed = await parse(c.req, roleIdsInput);
   if (!parsed.success) return c.json(fail('Invalid roles', 'VALIDATION_ERROR'), 400);
   const userId = c.req.param('id');
-  const selectedRoles = await db.role.findMany({ where: { id: { in: parsed.data.roleIds } } });
+  const selectedRoles = await db.role.findMany({ where: { id: { in: parsed.data.roleIds } }, include: { permissions: { include: { permission: true } } } });
   if (selectedRoles.length !== new Set(parsed.data.roleIds).size) return c.json(fail('Unknown role', 'VALIDATION_ERROR'), 400);
   const existing = await accessFor(userId);
-  if ((selectedRoles.some((role) => role.key === 'super_admin') || existing.isSuperAdmin) && !(await accessFor(c.get('userId'))).isSuperAdmin) return c.json(fail('Super Admin required', 'FORBIDDEN'), 403);
+  const access = c.get('access');
+  if ((selectedRoles.some((role) => role.key === 'super_admin') || existing.isSuperAdmin) && !access.isSuperAdmin) return c.json(fail('Super Admin required', 'FORBIDDEN'), 403);
+  if (!access.isSuperAdmin && selectedRoles.some((role) => role.permissions.some(({ permission }) => !access.permissions.includes(permission.key)))) return c.json(fail('Cannot assign roles with permissions you do not have', 'FORBIDDEN'), 403);
   if (existing.isSuperAdmin && !selectedRoles.some((role) => role.key === 'super_admin') && await isLastActiveSuperAdmin(userId)) return c.json(fail('Cannot remove the last Super Admin', 'CONFLICT'), 409);
   await setUserRoles(userId, parsed.data.roleIds, c.get('userId'));
   return c.json(ok(null));

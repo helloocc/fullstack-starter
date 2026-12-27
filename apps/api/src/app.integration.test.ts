@@ -17,6 +17,8 @@ test('authentication, RBAC, last administrator guard and audit flow', { skip: !d
   const jsonRequest = (method: string, body: unknown, cookie?: string): RequestInit => ({ method, headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:3000', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
   const signIn = async (email: string, password: string) => request('/auth/sign-in/email', jsonRequest('POST', { email, password }));
   let createdUserId: string | undefined;
+  let operatorId: string | undefined;
+  const createdRoleIds: string[] = [];
 
   try {
     const adminLogin = await signIn(adminEmail!, adminPassword!);
@@ -53,6 +55,39 @@ test('authentication, RBAC, last administrator guard and audit flow', { skip: !d
     assert.equal((await request('/users', { headers: { Cookie: viewerCookie } })).status, 403);
     assert.equal((await request('/users?page=0', { headers: adminHeaders })).status, 400);
 
+    const permissionRows = await db.permission.findMany();
+    const allowedPermissions = permissionRows.filter((permission) => ['role:read', 'role:update', 'user:read', 'user:update'].includes(permission.key));
+    const forbiddenPermission = permissionRows.find((permission) => permission.key === 'user:delete');
+    assert.ok(forbiddenPermission);
+    const operatorRole = await db.role.create({ data: { key: `operator_${suffix}`, name: 'Test operator' } });
+    createdRoleIds.push(operatorRole.id);
+    const privilegedRole = await db.role.create({ data: { key: `privileged_${suffix}`, name: 'Test privileged' } });
+    createdRoleIds.push(privilegedRole.id);
+    assert.equal((await request(`/roles/${operatorRole.id}/permissions`, jsonRequest('PUT', { permissionIds: allowedPermissions.map((permission) => permission.id) }, adminCookie))).status, 200);
+    assert.equal((await request(`/roles/${privilegedRole.id}/permissions`, jsonRequest('PUT', { permissionIds: [forbiddenPermission.id] }, adminCookie))).status, 200);
+    const operatorEmail = `operator-${suffix}@example.com`;
+    const operatorCreated = await request('/users', jsonRequest('POST', { name: 'Test operator', username: `operator_${suffix}`, email: operatorEmail, password }, adminCookie));
+    assert.equal(operatorCreated.status, 201);
+    operatorId = (await operatorCreated.json()).data.id as string;
+    assert.equal((await request(`/users/${operatorId}/roles`, jsonRequest('PUT', { roleIds: [operatorRole.id] }, adminCookie))).status, 200);
+    const operatorLogin = await signIn(operatorEmail, password);
+    assert.equal(operatorLogin.status, 200);
+    const operatorCookie = operatorLogin.headers.get('set-cookie')?.split(';', 1)[0];
+    assert.ok(operatorCookie);
+
+    const deniedPermission = await request(`/roles/${operatorRole.id}/permissions`, jsonRequest('PUT', { permissionIds: [...allowedPermissions.map((permission) => permission.id), forbiddenPermission.id] }, operatorCookie));
+    assert.equal(deniedPermission.status, 403, 'operator cannot grant itself a missing permission');
+    assert.equal(await db.rolePermission.count({ where: { roleId: operatorRole.id, permissionId: forbiddenPermission.id } }), 0);
+    for (const targetId of [operatorId, userId]) {
+      assert.equal((await request(`/users/${targetId}/roles`, jsonRequest('PUT', { roleIds: [privilegedRole.id] }, operatorCookie))).status, 403, 'operator cannot assign a stronger role');
+    }
+    assert.equal(await db.userRole.count({ where: { roleId: privilegedRole.id } }), 0);
+    assert.equal((await request(`/users/${userId}/roles`, jsonRequest('PUT', { roleIds: [operatorRole.id] }, operatorCookie))).status, 200, 'operator can grant permissions within its scope');
+    assert.equal((await request(`/roles/${privilegedRole.id}/permissions`, jsonRequest('PUT', { permissionIds: [allowedPermissions[0].id] }, operatorCookie))).status, 200);
+    const unknownPermission = await request(`/roles/${operatorRole.id}/permissions`, jsonRequest('PUT', { permissionIds: [randomUUID()] }, adminCookie));
+    assert.equal(unknownPermission.status, 400);
+    assert.equal(await db.rolePermission.count({ where: { roleId: operatorRole.id } }), allowedPermissions.length);
+
     const disabled = await request(`/users/${userId}`, jsonRequest('PUT', { disabled: true }, adminCookie));
     assert.equal(disabled.status, 200);
     assert.equal((await request('/me', { headers: { Cookie: viewerCookie } })).status, 403);
@@ -63,7 +98,9 @@ test('authentication, RBAC, last administrator guard and audit flow', { skip: !d
     const actions = (await audit.json()).data.items as Array<{ module: string; action: string; resourceId?: string }>;
     assert.ok(actions.some((item) => item.module === 'user' && item.resourceId === userId));
   } finally {
+    if (operatorId) await db.user.delete({ where: { id: operatorId } }).catch(() => {});
     if (createdUserId) await db.user.delete({ where: { id: createdUserId } }).catch(() => {});
+    if (createdRoleIds.length) await db.role.deleteMany({ where: { id: { in: createdRoleIds } } });
     await db.$disconnect();
   }
 });

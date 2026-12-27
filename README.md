@@ -17,7 +17,15 @@ ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='your-unique-password-at-least-6-ch
 pnpm dev
 ```
 
-打开 `http://localhost:3000`，使用 Seed 时设置的 `ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 登录。登录密码至少 6 个字符；`BETTER_AUTH_SECRET` 是服务端签名密钥，至少 32 个字符，两者不是同一个配置。没有默认管理员密码。首次创建后不要在日常 Shell 或部署配置中保留 `ADMIN_PASSWORD`；重复执行 Seed 只补齐角色和权限，不会重置现有管理员密码。
+首次执行上面的 Seed 命令时，请替换示例密码。管理员密码至少 6 个字符，没有默认密码。打开 `http://localhost:3000`，用首次 Seed 时设置的邮箱和密码登录。
+
+后续只需补齐角色和权限时，先从 `.env` 和当前 Shell 中移除 `ADMIN_EMAIL` 与 `ADMIN_PASSWORD`，再执行：
+
+```sh
+pnpm db:seed
+```
+
+再次传入已有管理员的邮箱和密码会报错，原密码不会被重置。
 
 本地数据库默认映射到宿主机 `localhost:5432`。如果端口被占用，可修改 `.env` 中的 `POSTGRES_PORT`，并同步修改 `DATABASE_URL` 和 `DIRECT_URL`。如果 `pnpm db:migrate` 报 `P1010`，请核对连接地址、账号和密码。
 
@@ -36,7 +44,7 @@ pnpm dev
 | `pnpm typecheck` | 生成 Prisma Client 并检查 DB、API、Admin 类型 |
 | `pnpm build` | 生成 Prisma Client 并构建 API、Admin |
 | `pnpm lint` | 运行 ESLint |
-| `pnpm test` | 运行请求客户端与 OpenAPI 测试；配置测试数据库后同时运行 API 集成测试 |
+| `pnpm test` | 运行请求客户端、API 启动配置校验与 OpenAPI 测试；配置测试数据库后同时运行 API 集成测试 |
 | `pnpm db:generate` | 生成 Prisma Client |
 | `pnpm db:migrate` | 开发环境创建并应用 Prisma 迁移 |
 | `pnpm db:seed` | 初始化角色、权限及可选管理员 |
@@ -62,6 +70,10 @@ packages/*       验证器、共享类型、API 客户端和配置
 ```
 
 业务接口使用 `/api/v1` 前缀。普通成功响应为 `{ success: true, data, message }`，错误响应为 `{ success: false, data: null, message, code }`；Better Auth 的 `/api/v1/auth/*` 沿用其原生格式。浏览器请求 Admin 的 `/api`，由 Admin 转发到 API；容器内通过 `API_INTERNAL_URL` 指向 API 服务。
+
+## API 客户端
+
+Admin 使用 `api()` 通过同源代理请求业务接口，浏览器自动携带会话 Cookie。小程序和 App 可用 `createApiClient()` 指定 API 地址、请求方式和认证请求头。各端自行管理登录和会话。详见 [微信小程序与 App 接入示例](packages/api-client/README.md)。
 
 ## 认证与权限
 
@@ -98,6 +110,14 @@ docker compose run --rm -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD='one-
 docker compose up -d
 ```
 
-Seed 管理员变量只需在首次创建管理员时传入。Compose 构建、部署和登录全链路需在目标环境实际验收；本仓库当前已完成 Admin 类型检查与生产构建。
+升级已有部署时，用 `docker compose run --rm api pnpm db:seed` 补齐角色和权限，替代上面首次创建管理员的命令。
+
+部署后通过 Admin 对外域名检查代理和 API 是否可访问，将示例域名替换为实际域名：
+
+```sh
+curl -fsS https://admin.example.com/api/v1/health
+```
+
+确认响应中的 `data.status` 为 `ok`。再打开同一域名的 `/login`，用管理员账号登录，确认工作台能加载用户、角色和权限统计。
 
 原始需求和实施范围见 [init.md](init.md)。

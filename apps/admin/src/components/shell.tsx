@@ -2,8 +2,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Dropdown, Layout, Menu, Result, Tabs, Typography } from 'antd';
-import { AppstoreOutlined, DownOutlined, LogoutOutlined, PartitionOutlined, SafetyCertificateOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Drawer, Dropdown, Layout, Menu, Result, Tabs, Typography } from 'antd';
+import { AppstoreOutlined, DownOutlined, LogoutOutlined, MenuOutlined, PartitionOutlined, SafetyCertificateOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from '@starter/api-client';
 import { ADMIN_NAVIGATION, ADMIN_NAVIGATION_GROUPS, hasPermission, permissionForPath } from '@starter/shared';
 import { authClient } from '@/lib/auth-client';
@@ -32,7 +32,14 @@ const subTabs: Record<string, Array<{ key: string; label: string; href: string }
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname(); const router = useRouter();
-  const [me, setMe] = useState<Me | null>(null); const [collapsed, setCollapsed] = useState(false); const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<Me | null>(null); const [collapsed, setCollapsed] = useState(false); const [mobileNavOpen, setMobileNavOpen] = useState(false); const [ready, setReady] = useState(false);
+  useEffect(() => setMobileNavOpen(false), [pathname]);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMobileNavOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
   useEffect(() => { api<Me>('/me').then(setMe).catch(() => router.replace('/login')).finally(() => setReady(true)); }, [router]);
   useEffect(() => {
     const updateProfile = (event: Event) => {
@@ -76,12 +83,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const visibleNav = useMemo(() => navGroups.map((group) => ({ ...group, children: group.children.filter((item) => visibleSidebarItems.includes(item.key) && hasPermission(access, item.permission)) })).filter((group) => group.children.length > 0), [access, visibleSidebarItems]);
   const currentGroup = visibleNav.find((group) => group.children.some((item) => item.key === current))?.key;
   const openGroups = currentGroup ? [currentGroup] : [];
+  const navigationItems = visibleNav.map((group) => ({ key: group.key, icon: group.icon, label: group.label, title: group.label, type: 'submenu' as const, children: group.children.map((item) => ({ key: item.key, label: <Link href={item.href}>{item.label}</Link> })) }));
   const signOut = async () => { await authClient.signOut(); router.replace('/login'); };
   if (!ready) return <div className="app-loading">加载中…</div>;
   if (!me) return null;
   const requiredPermission = permissionForPath(pathname);
   const denied = !hasPermission(access, requiredPermission);
-  return <Layout className="admin-layout"><Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} breakpoint="lg" theme="light" width={240} className="admin-sider"><div className="brand"><span className="brand-mark">FS</span>{!collapsed && <span>{systemName}</span>}</div><Menu mode="inline" theme="light" selectedKeys={[current]} defaultOpenKeys={openGroups} items={visibleNav.map((group) => ({ key: group.key, icon: group.icon, label: group.label, title: group.label, type: 'submenu' as const, children: group.children.map((item) => ({ key: item.key, label: <Link href={item.href}>{item.label}</Link> })) }))} /></Sider><Layout><Header className="admin-header"><div className="header-page-info"><Typography.Text strong className="header-page-title">{currentLabel}</Typography.Text><Typography.Text type="secondary" className="header-page-description">{currentDescription[current]}</Typography.Text></div><Dropdown trigger={['click']} placement="bottomRight" menu={{ items: [{ key: 'profile', icon: <UserOutlined />, label: <Link href="/profile">个人中心</Link> }, { type: 'divider' }, { key: 'sign-out', icon: <LogoutOutlined />, label: '退出登录', danger: true, onClick: signOut }] }}><Button type="text" className="header-account" aria-label="账号菜单" icon={<UserOutlined className="user-icon" />}><span className="header-user-name">{me.name}</span><DownOutlined className="header-dropdown-chevron" /></Button></Dropdown></Header><Content className="admin-content">{denied ? <Result status="403" title="无权访问" subTitle="当前账号没有访问此页面的权限。" extra={<Button type="primary" href="/">返回工作台</Button>} /> : children}</Content></Layout></Layout>;
+  return <Layout className="admin-layout">
+    <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} breakpoint="lg" theme="light" width={240} className="admin-sider"><div className="brand"><span className="brand-mark">FS</span>{!collapsed && <span>{systemName}</span>}</div><Menu mode="inline" theme="light" selectedKeys={[current]} defaultOpenKeys={openGroups} items={navigationItems} /></Sider>
+    <Drawer className="mobile-nav-drawer" title={<div className="brand"><span className="brand-mark">FS</span><span>{systemName}</span></div>} placement="left" width="min(320px, calc(100vw - 24px))" open={mobileNavOpen} onClose={() => setMobileNavOpen(false)}><Menu key={currentGroup ?? 'none'} mode="inline" theme="light" selectedKeys={[current]} defaultOpenKeys={openGroups} items={navigationItems} onClick={() => setMobileNavOpen(false)} /></Drawer>
+    <Layout className="admin-main"><Header className="admin-header"><Button type="text" className="mobile-menu-button" aria-label="打开导航菜单" aria-expanded={mobileNavOpen} icon={<MenuOutlined />} onClick={() => setMobileNavOpen(true)} /><div className="header-page-info"><Typography.Text strong className="header-page-title">{currentLabel}</Typography.Text><Typography.Text type="secondary" className="header-page-description">{currentDescription[current]}</Typography.Text></div><Dropdown trigger={['click']} placement="bottomRight" menu={{ items: [{ key: 'profile', icon: <UserOutlined />, label: <Link href="/profile">个人中心</Link> }, { type: 'divider' }, { key: 'sign-out', icon: <LogoutOutlined />, label: '退出登录', danger: true, onClick: signOut }] }}><Button type="text" className="header-account" aria-label="账号菜单" icon={<UserOutlined className="user-icon" />}><span className="header-user-name">{me.name}</span><DownOutlined className="header-dropdown-chevron" /></Button></Dropdown></Header><Content className="admin-content">{denied ? <Result status="403" title="无权访问" subTitle="当前账号没有访问此页面的权限。" extra={<Button type="primary" href="/">返回工作台</Button>} /> : children}</Content></Layout>
+  </Layout>;
 }
 export function PageTabs() { const pathname = usePathname(); const current = pathname.split('/')[1] || 'dashboard'; const tabs = subTabs[current] ?? []; if (!tabs.length) return null; return <Tabs className="page-tabs" activeKey={tabs.find((tab) => tab.href === pathname)?.key ?? tabs[0].key} items={tabs.map((tab) => ({ key: tab.key, label: <Link href={tab.href}>{tab.label}</Link> }))} />; }
 export function useAccess() { const [me, setMe] = useState<Me | null>(null); useEffect(() => { api<Me>('/me').then(setMe).catch(() => {}); }, []); return { me, can: (key: string) => !!me && hasPermission(me, key) }; }
